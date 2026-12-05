@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Philosophers Dashboard</title>
+    <meta http-equiv="refresh" content="2">
+    <style>
+        table { border-collapse: collapse; width: 100%; }
+        th, td { border: 1px solid black; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+    <h1>Philosophers Dashboard</h1>
+    <table>
+        <thead>
+            <tr>
+                <th>Philosopher ID</th>
+                <th>State</th>
+                <th>Logical Clock</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr th:each="event : ${events}">
+                <td th:text="${event.philosopherId}"></td>
+                <td th:text="${event.state}"></td>
+                <td th:text="${event.logicalClock}"></td>
+            </tr>
+        </tbody>
+    </table>
+</body>
+</html>
