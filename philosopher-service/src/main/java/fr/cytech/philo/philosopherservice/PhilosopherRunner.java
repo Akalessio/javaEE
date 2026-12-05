@@ -17,47 +17,98 @@ public class PhilosopherRunner implements CommandLineRunner {
     @Value("${monitor.url}")
     private String monitorUrl;
 
+    @Value("${philosopher.index}")
+    private int philosopherIndex;
+
+    @Value("${supervisor.url}")
+    private String supervisorUrl;
+
     private final AtomicLong logicalClock = new AtomicLong(0);
     private final RestTemplate restTemplate = new RestTemplate();
     private final Random random = new Random();
 
     @Override
     public void run(String... args) throws Exception {
+        System.out.println("Starting Philosopher " + philosopherId + " (Index " + philosopherIndex + ")");
         new Thread(this::philosopherLoop).start();
     }
 
     private void philosopherLoop() {
+        int leftFork = philosopherIndex;
+        int rightFork = (philosopherIndex + 1) % 5;
+
         while (true) {
             try {
                 // THINKING
-                sendEvent("THINKING");
+                updateState("THINKING");
                 Thread.sleep(random.nextInt(2000, 5000));
 
                 // HUNGRY
-                sendEvent("HUNGRY");
-                Thread.sleep(random.nextInt(500, 1000));
+                updateState("HUNGRY");
+                
+                // Naive implementation: request forks one by one
+                while (!requestFork(leftFork)) {
+                    Thread.sleep(500);
+                }
+                System.out.println(philosopherId + " got left fork " + leftFork);
+                
+                while (!requestFork(rightFork)) {
+                    Thread.sleep(500);
+                }
+                System.out.println(philosopherId + " got right fork " + rightFork);
 
                 // EATING
-                sendEvent("EATING");
+                updateState("EATING");
                 Thread.sleep(random.nextInt(2000, 5000));
 
                 // DONE
-                sendEvent("DONE");
-                Thread.sleep(500);
+                releaseFork(leftFork);
+                releaseFork(rightFork);
+                updateState("DONE");
+                notifySupervisorDone();
+                
+                Thread.sleep(2000); // Wait before next cycle or finish
 
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
             } catch (Exception e) {
-                System.err.println("Error sending event for " + philosopherId + ": " + e.getMessage());
-                try {
-                    Thread.sleep(2000); // Wait before retry
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
+                System.err.println("Error for " + philosopherId + ": " + e.getMessage());
+                try { Thread.sleep(2000); } catch (InterruptedException ex) { break; }
             }
         }
+    }
+
+    private boolean requestFork(int forkId) {
+        try {
+            String url = supervisorUrl + "/request/" + forkId + "?philosopherId=" + philosopherId;
+            return Boolean.TRUE.equals(restTemplate.postForObject(url, null, Boolean.class));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void releaseFork(int forkId) {
+        try {
+            String url = supervisorUrl + "/release/" + forkId + "?philosopherId=" + philosopherId;
+            restTemplate.postForObject(url, null, Void.class);
+        } catch (Exception e) {
+            System.err.println("Failed to release fork " + forkId);
+        }
+    }
+
+    private void notifySupervisorDone() {
+        try {
+            String url = supervisorUrl + "/done?philosopherId=" + philosopherId;
+            restTemplate.postForObject(url, null, Void.class);
+        } catch (Exception e) {
+            // Ignored
+        }
+    }
+
+    private void updateState(String state) {
+        System.out.println(philosopherId + " is now " + state);
+        sendEvent(state);
     }
 
     private void sendEvent(String state) {
@@ -66,7 +117,7 @@ public class PhilosopherRunner implements CommandLineRunner {
         try {
             restTemplate.postForObject(monitorUrl, event, Void.class);
         } catch (Exception e) {
-            System.err.println("Monitor unavailable for " + philosopherId + ": " + e.getMessage());
+            // Monitor unavailable
         }
     }
 
