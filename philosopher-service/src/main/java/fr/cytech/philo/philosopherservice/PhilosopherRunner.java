@@ -46,16 +46,10 @@ public class PhilosopherRunner implements CommandLineRunner {
                 // HUNGRY
                 updateState("HUNGRY");
                 
-                // Naive implementation: request forks one by one
-                while (!requestFork(leftFork)) {
+                while (!requestPairForks(leftFork, rightFork)) {
                     Thread.sleep(500);
                 }
-                System.out.println(philosopherId + " got left fork " + leftFork);
-                
-                while (!requestFork(rightFork)) {
-                    Thread.sleep(500);
-                }
-                System.out.println(philosopherId + " got right fork " + rightFork);
+                System.out.println(philosopherId + " got forks " + leftFork + " and " + rightFork);
 
                 // EATING
                 updateState("EATING");
@@ -82,6 +76,15 @@ public class PhilosopherRunner implements CommandLineRunner {
     private boolean requestFork(int forkId) {
         try {
             String url = supervisorUrl + "/request/" + forkId + "?philosopherId=" + philosopherId;
+            return Boolean.TRUE.equals(restTemplate.postForObject(url, null, Boolean.class));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private boolean requestPairForks(int leftFork, int rightFork) {
+        try {
+            String url = supervisorUrl + "/request/pair?leftFork=" + leftFork + "&rightFork=" + rightFork + "&philosopherId=" + philosopherId;
             return Boolean.TRUE.equals(restTemplate.postForObject(url, null, Boolean.class));
         } catch (Exception e) {
             return false;

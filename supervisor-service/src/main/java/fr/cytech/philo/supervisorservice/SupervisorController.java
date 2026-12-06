@@ -31,6 +31,17 @@ public class SupervisorController {
         return false;
     }
 
+    @PostMapping("/request/pair")
+    public synchronized boolean requestPairForks(@RequestParam int leftFork, @RequestParam int rightFork, @RequestParam String philosopherId) {
+        if (forks.getOrDefault(leftFork, false) && forks.getOrDefault(rightFork, false)) {
+            forks.put(leftFork, false);
+            forks.put(rightFork, false);
+            System.out.println("Forks " + leftFork + " and " + rightFork + " granted to " + philosopherId);
+            return true;
+        }
+        return false;
+    }
+
     @PostMapping("/release/{forkId}")
     public synchronized void releaseFork(@PathVariable int forkId, @RequestParam String philosopherId) {
         forks.put(forkId, true);
@@ -38,7 +49,7 @@ public class SupervisorController {
     }
 
     @PostMapping("/done")
-    public void philosopherDone(@RequestParam String philosopherId) {
+    public synchronized void philosopherDone(@RequestParam String philosopherId) {
         if (!serviceOrder.contains(philosopherId)) {
             serviceOrder.add(philosopherId);
         }
@@ -47,7 +58,7 @@ public class SupervisorController {
     }
 
     @GetMapping("/order")
-    public List<String> getServiceOrder() {
-        return serviceOrder;
+    public synchronized List<String> getServiceOrder() {
+        return new ArrayList<>(serviceOrder);
     }
 }
