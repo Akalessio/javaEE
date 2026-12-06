@@ -13,6 +13,12 @@ public class MonitorController {
 
     private final Queue<PhilosopherEvent> events = new ConcurrentLinkedQueue<>();
 
+    @org.springframework.kafka.annotation.KafkaListener(topics = "philosopher-events", groupId = "monitor-group")
+    public void consumeEvent(PhilosopherEvent event) {
+        events.add(event);
+        System.out.println("Received event via Kafka: " + event.getPhilosopherId() + " -> " + event.getState());
+    }
+
     @PostMapping("/api/monitor/events")
     @ResponseBody
     public void addEvent(@RequestBody PhilosopherEvent event) {
